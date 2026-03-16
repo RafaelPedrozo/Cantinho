@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cozinha - Cantinho da tia Rô</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="nav">
+    <div class="nav-brand">
+      <img src="/assets/logo.png" alt="Cantinho da tia Rô" class="nav-logo">
+      <h1>Cantinho da tia Rô - Cozinha</h1>
+    </div>
+    <div class="nav-links">
+      <a href="index.html">Novo Pedido</a>
+      <a href="cardapio.html">Cardápio</a>
+      <a href="cozinha.html" class="ativo">Cozinha</a>
+      <a href="pedidos.html">Pedidos</a>
+      <a href="clientes.html">Clientes</a>
+    </div>
+  </nav>
+
+  <main class="container">
+    <div class="filtro-dia no-print">
+      <label>Mostrar pedidos de:</label>
+      <input type="date" id="filtro-dia" value="">
+      <button type="button" class="btn btn-outline btn-sm" id="btn-hoje">Hoje</button>
+    </div>
+    <div id="pedidos-cozinha" class="pedidos-cozinha"></div>
+    <p id="msg-vazio" style="display:none; text-align: center; color: var(--muted); padding: 2rem;">Nenhum pedido no momento.</p>
+  </main>
+
+  <script>
+    (function() {
+      const filtroDia = document.getElementById('filtro-dia');
+      const btnHoje = document.getElementById('btn-hoje');
+      const container = document.getElementById('pedidos-cozinha');
+      const msgVazio = document.getElementById('msg-vazio');
+
+      function hoje() {
+        return new Date().toISOString().slice(0, 10);
+      }
+
+      filtroDia.value = hoje();
+      btnHoje.addEventListener('click', () => { filtroDia.value = hoje(); carregar(); });
+
+      async function carregar() {
+        const dia = filtroDia.value;
+        const res = await fetch('/api/pedidos?dia=' + dia);
+        const pedidos = await res.json();
+        const emAberto = pedidos.filter(p => p.status !== 'Finalizado');
+        msgVazio.style.display = emAberto.length ? 'none' : 'block';
+        container.innerHTML = '';
+        emAberto.forEach(p => {
+          const card = document.createElement('div');
+          card.className = 'pedido-card';
+          card.innerHTML = `
+            <div class="numero">#${p.id}</div>
+            <span class="tipo-badge ${p.tipo.toLowerCase()}">${p.tipo}</span>
+            <ul class="itens-list">
+              ${(p.itens || []).map(i => `<li><strong>${i.quantidade}x</strong> ${i.produto}</li>`).join('')}
+            </ul>
+            ${p.observacao ? `<div class="observacao">📝 ${p.observacao}</div>` : ''}
+            <div class="status-btns">
+              <button class="btn btn-sm ${p.status === 'Recebido' ? 'btn-primary' : 'btn-outline'}" data-status="Recebido">Recebido</button>
+              <button class="btn btn-sm ${p.status === 'Em preparo' ? 'btn-primary' : 'btn-outline'}" data-status="Em preparo">Em preparo</button>
+              <button class="btn btn-sm ${p.status === 'Pronto' ? 'btn-success' : 'btn-outline'}" data-status="Pronto">Pronto</button>
+              <button class="btn btn-sm ${p.status === 'Finalizado' ? 'btn-secondary' : 'btn-outline'}" data-status="Finalizado">Finalizado</button>
+            </div>
+          `;
+          card.querySelectorAll('.status-btns .btn').forEach(btn => {
+            btn.addEventListener('click', async () => {
+              await fetch('/api/pedidos/' + p.id + '/status', {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ status: btn.dataset.status })
+              });
+              carregar();
+            });
+          });
+          container.appendChild(card);
+        });
+      }
+
+      carregar();
+      setInterval(carregar, 8000);
+    })();
+  </script>
+</body>
+</html>

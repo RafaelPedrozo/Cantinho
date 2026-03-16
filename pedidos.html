@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pedidos - Cantinho da tia Rô</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="nav">
+    <div class="nav-brand">
+      <img src="/assets/logo.png" alt="Cantinho da tia Rô" class="nav-logo">
+      <h1>Cantinho da tia Rô - Pedidos</h1>
+    </div>
+    <div class="nav-links">
+      <a href="index.html">Novo Pedido</a>
+      <a href="cardapio.html">Cardápio</a>
+      <a href="cozinha.html">Cozinha</a>
+      <a href="pedidos.html" class="ativo">Pedidos</a>
+      <a href="clientes.html">Clientes</a>
+    </div>
+  </nav>
+
+  <main class="container">
+    <div class="relatorio-cards">
+      <div class="relatorio-card">
+        <div class="valor" id="total-dia">R$ 0,00</div>
+        <div class="label">Total vendido hoje</div>
+      </div>
+      <div class="relatorio-card">
+        <div class="valor" id="qtd-dia">0</div>
+        <div class="label">Pedidos hoje</div>
+      </div>
+      <div class="relatorio-card">
+        <div class="valor" id="media-dia">R$ 0,00</div>
+        <div class="label">Ticket médio</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Histórico de Pedidos</h2>
+      <div class="filtro-dia">
+        <label>Data:</label>
+        <input type="date" id="filtro-dia" value="">
+        <button type="button" class="btn btn-outline btn-sm" id="btn-hoje">Hoje</button>
+      </div>
+      <div id="pedidos-lista" class="pedidos-lista"></div>
+      <p id="msg-vazio" style="display:none; text-align: center; color: var(--muted); padding: 1rem;">Nenhum pedido nesta data.</p>
+    </div>
+  </main>
+
+  <script>
+    (function() {
+      const filtroDia = document.getElementById('filtro-dia');
+      const btnHoje = document.getElementById('btn-hoje');
+      const lista = document.getElementById('pedidos-lista');
+      const msgVazio = document.getElementById('msg-vazio');
+      const totalDia = document.getElementById('total-dia');
+      const qtdDia = document.getElementById('qtd-dia');
+      const mediaDia = document.getElementById('media-dia');
+
+      function hoje() {
+        return new Date().toISOString().slice(0, 10);
+      }
+
+      filtroDia.value = hoje();
+
+      async function atualizarRelatorio() {
+        const res = await fetch('/api/relatorio/dia?dia=' + filtroDia.value);
+        const r = await res.json();
+        totalDia.textContent = 'R$ ' + r.totalVendido.toFixed(2).replace('.', ',');
+        qtdDia.textContent = r.quantidade;
+        mediaDia.textContent = 'R$ ' + r.valorMedio.toFixed(2).replace('.', ',');
+      }
+
+      btnHoje.addEventListener('click', () => { filtroDia.value = hoje(); carregar(); });
+      filtroDia.addEventListener('change', carregar);
+
+      async function carregar() {
+        const dia = filtroDia.value;
+        const res = await fetch('/api/pedidos?dia=' + dia);
+        const pedidos = await res.json();
+        await atualizarRelatorio();
+        msgVazio.style.display = pedidos.length ? 'none' : 'block';
+        lista.innerHTML = '';
+        pedidos.forEach(p => {
+          const dataFormatada = p.data ? new Date(p.data).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '-';
+          const div = document.createElement('div');
+          div.className = 'pedido-linha';
+          div.innerHTML = `
+            <span><strong>#${p.id}</strong></span>
+            <span>${p.cliente}</span>
+            <span>R$ ${Number(p.total).toFixed(2)}</span>
+            <span>${p.pagamento}</span>
+            <span><span class="status-badge status-${(p.status || '').replace(/\s+/g, '-').toLowerCase()}">${p.status}</span></span>
+            <span>${dataFormatada}</span>
+            <div class="acoes">
+              <button type="button" class="btn btn-sm btn-outline btn-ver" data-id="${p.id}">Ver</button>
+              <button type="button" class="btn btn-sm btn-outline btn-reimprimir" data-id="${p.id}">Reimprimir</button>
+            </div>
+          `;
+          lista.appendChild(div);
+        });
+        lista.querySelectorAll('.btn-ver').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = btn.dataset.id;
+            const pedido = pedidos.find(p => p.id == id);
+            if (!pedido) return;
+            const itens = (pedido.itens || []).map(i => `${i.quantidade}x ${i.produto} - R$ ${Number(i.subtotal).toFixed(2)}`).join('\n');
+            alert(`Pedido #${pedido.id}\nCliente: ${pedido.cliente}\nTelefone: ${pedido.telefone}\nEndereço: ${pedido.endereco}\nTipo: ${pedido.tipo}\nPagamento: ${pedido.pagamento}\n\nItens:\n${itens}\n\nTotal: R$ ${Number(pedido.total).toFixed(2)}\nObservação: ${pedido.observacao || '-'}`);
+          });
+        });
+        lista.querySelectorAll('.btn-reimprimir').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const w = window.open('/comanda/' + btn.dataset.id, 'comanda', 'width=400,height=600');
+            if (w) w.onload = () => setTimeout(() => w.print(), 300);
+          });
+        });
+      }
+
+      carregar();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Comanda - Cantinho da tia Rô</title>
+  <style>
+    body { font-family: monospace; margin: 0; padding: 16px; }
+    .comanda-print { max-width: 300px; margin: 0 auto; font-size: 14px; }
+    .comanda-print .logo { display: block; margin: 0 auto 8px; height: 48px; width: auto; }
+.comanda-print h1 { text-align: center; font-size: 18px; margin-bottom: 8px; border-bottom: 2px dashed #000; padding-bottom: 8px; }
+    .comanda-print .pedido-num { font-size: 16px; font-weight: bold; margin: 8px 0; }
+    .comanda-print .linha { margin: 4px 0; }
+    .comanda-print .itens { margin: 12px 0; border-top: 1px dashed #000; border-bottom: 1px dashed #000; padding: 8px 0; }
+    .comanda-print .total { font-size: 16px; font-weight: bold; margin-top: 8px; }
+    .comanda-print .agradecimento { text-align: center; margin-top: 16px; font-weight: bold; }
+    @media print {
+      body * { visibility: hidden; }
+      .comanda-print, .comanda-print * { visibility: visible; }
+      .comanda-print { position: absolute; left: 0; top: 0; width: 100%; }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="comanda-print" id="comanda-content">
+    <img src="/assets/logo.png" alt="Cantinho da tia Rô" class="logo">
+    <h1>Cantinho da tia Rô</h1>
+    <div class="pedido-num">Pedido #<span id="pedido-num">-</span></div>
+    <div class="linha"><span id="data-hora">-</span></div>
+    <div class="linha">Cliente: <span id="cliente">-</span></div>
+    <div class="linha">Telefone: <span id="telefone">-</span></div>
+    <div class="linha">Tipo: <span id="tipo">-</span></div>
+    <div class="itens">
+      <div id="itens-list">-</div>
+    </div>
+    <div class="total">Total: R$ <span id="total">0,00</span></div>
+    <div class="linha">Pagamento: <span id="pagamento">-</span></div>
+    <div class="linha" id="obs-wrap">Observação: <span id="observacao">-</span></div>
+    <div class="linha" id="end-wrap">Endereço: <span id="endereco">-</span></div>
+    <div class="agradecimento">Obrigado pela preferência!</div>
+  </div>
+  <p class="no-print" style="text-align:center;"><button onclick="window.print()">Imprimir</button></p>
+  <script>
+    (function() {
+      const id = window.location.pathname.split('/').pop();
+      if (!id || id === 'comanda.html') {
+        document.getElementById('comanda-content').innerHTML = '<p>Pedido não encontrado.</p>';
+        return;
+      }
+      fetch('/api/pedidos/' + id)
+        .then(r => r.json())
+        .then(p => {
+          document.getElementById('pedido-num').textContent = p.id;
+          document.getElementById('data-hora').textContent = p.data ? new Date(p.data).toLocaleString('pt-BR') : '-';
+          document.getElementById('cliente').textContent = p.cliente || '-';
+          document.getElementById('telefone').textContent = p.telefone || '-';
+          document.getElementById('tipo').textContent = p.tipo || '-';
+          document.getElementById('itens-list').innerHTML = (p.itens || []).map(i => `${i.quantidade}x ${i.produto}`).join('<br>') || '-';
+          document.getElementById('total').textContent = Number(p.total).toFixed(2).replace('.', ',');
+          document.getElementById('pagamento').textContent = p.pagamento || '-';
+          document.getElementById('observacao').textContent = p.observacao || '-';
+          document.getElementById('endereco').textContent = p.endereco || '-';
+          if (!p.observacao) document.getElementById('obs-wrap').style.display = 'none';
+          if (!p.endereco) document.getElementById('end-wrap').style.display = 'none';
+        })
+        .catch(() => document.getElementById('comanda-content').innerHTML = '<p>Erro ao carregar pedido.</p>');
+    })();
+  </script>
+</body>
+</html>

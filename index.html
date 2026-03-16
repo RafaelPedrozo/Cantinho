@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Novo Pedido - Cantinho da tia Rô</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="nav">
+    <div class="nav-brand">
+      <img src="/assets/logo.png" alt="Cantinho da tia Rô" class="nav-logo">
+      <h1>Cantinho da tia Rô - Novo Pedido</h1>
+    </div>
+    <div class="nav-links">
+      <a href="index.html" class="ativo">Novo Pedido</a>
+      <a href="cardapio.html">Cardápio</a>
+      <a href="cozinha.html">Cozinha</a>
+      <a href="pedidos.html">Pedidos</a>
+      <a href="clientes.html">Clientes</a>
+    </div>
+  </nav>
+
+  <main class="container">
+    <div class="card">
+      <h2>Dados do Cliente</h2>
+      <div class="form-grid">
+        <div class="form-group full">
+          <label>Cliente cadastrado</label>
+          <select id="cliente-select">
+            <option value="">— Novo cliente / Digitar manualmente —</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Nome do cliente *</label>
+          <input type="text" id="cliente" placeholder="Nome" required autofocus>
+        </div>
+        <div class="form-group">
+          <label>Telefone</label>
+          <input type="tel" id="telefone" placeholder="(00) 00000-0000">
+        </div>
+        <div class="form-group full">
+          <label>Endereço</label>
+          <input type="text" id="endereco" placeholder="Rua, número, bairro">
+        </div>
+        <div class="form-group">
+          <label>Tipo do pedido</label>
+          <select id="tipo">
+            <option value="Entrega">Entrega</option>
+            <option value="Retirada">Retirada</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Forma de pagamento</label>
+          <select id="pagamento">
+            <option value="Pix">Pix</option>
+            <option value="Dinheiro">Dinheiro</option>
+            <option value="Cartão">Cartão</option>
+          </select>
+        </div>
+        <div class="form-group full">
+          <label>Observações</label>
+          <textarea id="observacao" rows="2" placeholder="Ex: Sem cebola, ponto da carne ao ponto"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Itens do Pedido <span id="contador-pedido" class="atalhos-info"></span></h2>
+      <div class="add-item">
+        <div class="form-group produto">
+          <label>Produto</label>
+          <select id="produto-select">
+            <option value="">Selecione...</option>
+          </select>
+        </div>
+        <div class="form-group quantidade">
+          <label>Qtd</label>
+          <input type="number" id="qtd" min="1" value="1" style="width: 70px;">
+        </div>
+        <div class="form-group" style="align-self: flex-end;">
+          <label>&nbsp;</label>
+          <button type="button" class="btn btn-primary" id="btn-add-item">Adicionar</button>
+        </div>
+      </div>
+      <table class="itens-pedido">
+        <thead>
+          <tr>
+            <th>Produto</th>
+            <th class="qtd">Qtd</th>
+            <th class="num">Preço un.</th>
+            <th class="num">Subtotal</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="itens-tbody">
+        </tbody>
+      </table>
+      <p class="total-pedido">Total: R$ <span id="total-valor">0,00</span></p>
+      <p class="atalhos-info">Atalho: Adicionar item = Enter no campo quantidade. Finalizar = Ctrl+Enter</p>
+    </div>
+
+    <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+      <button type="button" class="btn btn-success btn-lg" id="btn-finalizar" style="font-size: 1.1rem; padding: 1rem 2rem;">
+        ✅ FINALIZAR PEDIDO
+      </button>
+      <button type="button" class="btn btn-outline" id="btn-limpar">Limpar</button>
+    </div>
+  </main>
+
+  <script src="script.js"></script>
+  <script>
+    (function() {
+      const cliente = document.getElementById('cliente');
+      const telefone = document.getElementById('telefone');
+      const endereco = document.getElementById('endereco');
+      const tipo = document.getElementById('tipo');
+      const pagamento = document.getElementById('pagamento');
+      const observacao = document.getElementById('observacao');
+      const produtoSelect = document.getElementById('produto-select');
+      const qtd = document.getElementById('qtd');
+      const btnAddItem = document.getElementById('btn-add-item');
+      const itensTbody = document.getElementById('itens-tbody');
+      const totalValor = document.getElementById('total-valor');
+      const btnFinalizar = document.getElementById('btn-finalizar');
+      const btnLimpar = document.getElementById('btn-limpar');
+      const contadorPedido = document.getElementById('contador-pedido');
+      const clienteSelect = document.getElementById('cliente-select');
+
+      let itens = [];
+      let produtos = [];
+      let clientes = [];
+
+      async function carregarClientes() {
+        const res = await fetch('/api/clientes');
+        clientes = await res.json();
+        clienteSelect.innerHTML = '<option value="">— Novo cliente / Digitar manualmente —</option>';
+        clientes.forEach(c => {
+          const opt = document.createElement('option');
+          opt.value = c.id;
+          opt.textContent = (c.telefone ? c.nome + ' · ' + c.telefone : c.nome);
+          opt.dataset.nome = c.nome || '';
+          opt.dataset.telefone = c.telefone || '';
+          opt.dataset.endereco = c.endereco || '';
+          clienteSelect.appendChild(opt);
+        });
+      }
+
+      clienteSelect.addEventListener('change', () => {
+        const opt = clienteSelect.options[clienteSelect.selectedIndex];
+        if (!opt || !opt.value) return;
+        cliente.value = opt.dataset.nome || '';
+        telefone.value = opt.dataset.telefone || '';
+        endereco.value = opt.dataset.endereco || '';
+      });
+
+      async function carregarProdutos() {
+        const res = await fetch('/api/produtos?ativo=true');
+        produtos = await res.json();
+        produtoSelect.innerHTML = '<option value="">Selecione...</option>';
+        produtos.forEach(p => {
+          const opt = document.createElement('option');
+          opt.value = p.id;
+          opt.textContent = `${p.nome} - R$ ${Number(p.preco).toFixed(2)}`;
+          opt.dataset.preco = p.preco;
+          opt.dataset.nome = p.nome;
+          produtoSelect.appendChild(opt);
+        });
+      }
+
+      function atualizarContador() {
+        fetch('/api/pedidos?dia=' + new Date().toISOString().slice(0, 10))
+          .then(r => r.json())
+          .then(pedidos => {
+            contadorPedido.textContent = `Pedidos hoje: ${pedidos.length}`;
+          })
+          .catch(() => {});
+      }
+
+      function recalcularTotal() {
+        const total = itens.reduce((s, i) => s + i.subtotal, 0);
+        totalValor.textContent = total.toFixed(2).replace('.', ',');
+      }
+
+      function renderItens() {
+        itensTbody.innerHTML = '';
+        itens.forEach((item, idx) => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td>${item.produto}</td>
+            <td class="qtd">${item.quantidade}</td>
+            <td class="num">R$ ${Number(item.preco).toFixed(2)}</td>
+            <td class="num">R$ ${Number(item.subtotal).toFixed(2)}</td>
+            <td><button type="button" class="btn btn-sm btn-outline btn-remover" data-idx="${idx}">Remover</button></td>
+          `;
+          itensTbody.appendChild(tr);
+        });
+        itensTbody.querySelectorAll('.btn-remover').forEach(btn => {
+          btn.addEventListener('click', () => {
+            itens.splice(parseInt(btn.dataset.idx), 1);
+            renderItens();
+            recalcularTotal();
+          });
+        });
+        recalcularTotal();
+      }
+
+      function adicionarItem() {
+        const opt = produtoSelect.options[produtoSelect.selectedIndex];
+        if (!opt || !opt.value) return;
+        const nome = opt.dataset.nome;
+        const preco = Number(opt.dataset.preco);
+        const quantidade = parseInt(qtd.value) || 1;
+        const subtotal = preco * quantidade;
+        itens.push({ produto: nome, quantidade, preco, subtotal });
+        renderItens();
+        qtd.value = '1';
+        produtoSelect.focus();
+      }
+
+      btnAddItem.addEventListener('click', adicionarItem);
+      qtd.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); adicionarItem(); } });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.ctrlKey && e.key === 'Enter') {
+          e.preventDefault();
+          btnFinalizar.click();
+        }
+      });
+
+      btnFinalizar.addEventListener('click', async () => {
+        const nomeCliente = cliente.value.trim();
+        if (!nomeCliente) {
+          alert('Informe o nome do cliente.');
+          cliente.focus();
+          return;
+        }
+        if (itens.length === 0) {
+          alert('Adicione pelo menos um item ao pedido.');
+          return;
+        }
+        const total = itens.reduce((s, i) => s + i.subtotal, 0);
+        const payload = {
+          cliente: nomeCliente,
+          telefone: telefone.value.trim(),
+          endereco: endereco.value.trim(),
+          tipo: tipo.value,
+          pagamento: pagamento.value,
+          observacao: observacao.value.trim(),
+          total,
+          itens
+        };
+        try {
+          const res = await fetch('/api/pedidos', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          if (!res.ok) throw new Error('Erro ao criar pedido');
+          const pedido = await res.json();
+          const w = window.open('/comanda/' + pedido.id, 'comanda', 'width=400,height=600');
+          if (w) {
+            w.onload = () => { setTimeout(() => w.print(), 300); };
+          }
+          btnLimpar.click();
+          atualizarContador();
+        } catch (err) {
+          alert('Erro: ' + err.message);
+        }
+      });
+
+      btnLimpar.addEventListener('click', () => {
+        clienteSelect.value = '';
+        cliente.value = '';
+        telefone.value = '';
+        endereco.value = '';
+        observacao.value = '';
+        itens = [];
+        renderItens();
+        cliente.focus();
+      });
+
+      carregarClientes();
+      carregarProdutos();
+      atualizarContador();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cardápio - Cantinho da tia Rô</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="nav">
+    <div class="nav-brand">
+      <img src="/assets/logo.png" alt="Cantinho da tia Rô" class="nav-logo">
+      <h1>Cantinho da tia Rô - Cardápio</h1>
+    </div>
+    <div class="nav-links">
+      <a href="index.html">Novo Pedido</a>
+      <a href="cardapio.html" class="ativo">Cardápio</a>
+      <a href="cozinha.html">Cozinha</a>
+      <a href="pedidos.html">Pedidos</a>
+      <a href="clientes.html">Clientes</a>
+    </div>
+  </nav>
+
+  <main class="container">
+    <div class="card">
+      <h2>Novo Produto</h2>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Nome</label>
+          <input type="text" id="prod-nome" placeholder="Ex: Marmita Média">
+        </div>
+        <div class="form-group">
+          <label>Preço (R$)</label>
+          <input type="number" id="prod-preco" step="0.01" min="0" placeholder="0,00">
+        </div>
+        <div class="form-group">
+          <label>Categoria</label>
+          <input type="text" id="prod-categoria" placeholder="Ex: Marmita, Bebida">
+        </div>
+        <div class="form-group" style="flex-direction: row; align-items: center; gap: 0.5rem;">
+          <input type="checkbox" id="prod-ativo" checked>
+          <label for="prod-ativo" style="margin: 0;">Disponível</label>
+        </div>
+        <div class="form-group" style="align-self: flex-end;">
+          <button type="button" class="btn btn-primary" id="btn-salvar-produto">Salvar Produto</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Produtos do Cardápio</h2>
+      <div id="produtos-container" class="produtos-grid"></div>
+    </div>
+  </main>
+
+  <script>
+    (function() {
+      const prodNome = document.getElementById('prod-nome');
+      const prodPreco = document.getElementById('prod-preco');
+      const prodCategoria = document.getElementById('prod-categoria');
+      const prodAtivo = document.getElementById('prod-ativo');
+      const btnSalvar = document.getElementById('btn-salvar-produto');
+      const container = document.getElementById('produtos-container');
+
+      let editandoId = null;
+
+      async function listarProdutos() {
+        const res = await fetch('/api/produtos');
+        const produtos = await res.json();
+        container.innerHTML = '';
+        produtos.forEach(p => {
+          const div = document.createElement('div');
+          div.className = 'produto-card' + (p.ativo ? '' : ' inativo');
+          div.innerHTML = `
+            <div class="nome">${p.nome}</div>
+            <div class="preco">R$ ${Number(p.preco).toFixed(2)}</div>
+            <div class="categoria">${p.categoria}</div>
+            <div class="status">${p.ativo ? '✓ Disponível' : '✗ Indisponível'}</div>
+            <div class="acoes">
+              <button type="button" class="btn btn-sm btn-outline btn-editar" data-id="${p.id}">Editar</button>
+              <button type="button" class="btn btn-sm btn-danger btn-excluir" data-id="${p.id}">Excluir</button>
+            </div>
+          `;
+          container.appendChild(div);
+        });
+        container.querySelectorAll('.btn-editar').forEach(btn => {
+          btn.addEventListener('click', () => {
+            editandoId = parseInt(btn.dataset.id);
+            const card = btn.closest('.produto-card');
+            prodNome.value = card.querySelector('.nome').textContent;
+            prodPreco.value = card.querySelector('.preco').textContent.replace('R$ ', '').replace(',', '.');
+            prodCategoria.value = card.querySelector('.categoria').textContent;
+            prodAtivo.checked = !card.classList.contains('inativo');
+            btnSalvar.textContent = 'Atualizar';
+          });
+        });
+        container.querySelectorAll('.btn-excluir').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            if (!confirm('Excluir este produto?')) return;
+            await fetch('/api/produtos/' + btn.dataset.id, { method: 'DELETE' });
+            listarProdutos();
+          });
+        });
+      }
+
+      btnSalvar.addEventListener('click', async () => {
+        const nome = prodNome.value.trim();
+        const preco = parseFloat(prodPreco.value);
+        const categoria = prodCategoria.value.trim() || 'Outros';
+        if (!nome || isNaN(preco) || preco < 0) {
+          alert('Preencha nome e preço válido.');
+          return;
+        }
+        try {
+          if (editandoId) {
+            await fetch('/api/produtos/' + editandoId, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ nome, preco, categoria, ativo: prodAtivo.checked })
+            });
+          } else {
+            await fetch('/api/produtos', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ nome, preco, categoria, ativo: prodAtivo.checked })
+            });
+          }
+          prodNome.value = '';
+          prodPreco.value = '';
+          prodCategoria.value = '';
+          prodAtivo.checked = true;
+          editandoId = null;
+          btnSalvar.textContent = 'Salvar Produto';
+          listarProdutos();
+        } catch (err) {
+          alert('Erro: ' + err.message);
+        }
+      });
+
+      listarProdutos();
+    })();
+  </script>
+</body>
+</html>
